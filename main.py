@@ -1,39 +1,43 @@
-from typing import Union, Annotated
-from fastapi import FastAPI, Query
+from typing import Dict
+from fastapi import FastAPI
 from pydantic import BaseModel
+import uuid
 
+class Note(BaseModel):
+    title: str
+    content: str
 
 app = FastAPI()
 
-
-class Item(BaseModel):
-    name: str
-    price: float
-    is_offer: Union[bool, None] = None
+DATABASE: Dict[str, Note] = {}
 
 
-@app.get('/')
-def read_root():
-    return {"Hello": "World"}
+def create_id() -> str:
+    return uuid.uuid4().hex
 
 
-@app.get('/items')
-def read_items(q: Annotated[str | None, Query(max_length=10)] = None):
-    results = {"items": [{"item_id": "Foo"}, {"item_id": "Bar"}]}
-    if q:
-        results.update({"q": q})
-    return results
+@app.get('/notes')
+def read_notes():
+    return {"Notes": DATABASE}
 
 
-@app.get("/items/{item_id}")
-def read_item(item_id: int, q: str | None = None):
-    return {"item_id": item_id, "q": q}
+@app.post('/notes')
+def create_note(note: Note):
+    DATABASE.update({create_id(): note})
 
 
-@app.put("items/{item_id}")
-def update_item(item_id: int, item: Item):
-    return {"item_name": item.name, "item_id": item_id, "item_price": item.price}
+@app.get('/notes/{note_id}')
+def read_single_note(note_id: str):
+    return {note_id: DATABASE.get(note_id, '404 error')}
 
 
-def say_hello(name: Annotated[str, 'Name of a person']) -> str:
-    return f'Hello {name}'
+@app.put('/notes/{note_id}')
+def update_note(note_id: str, note: Note):
+    note_to_update = DATABASE.get(note_id)
+    if note_to_update is None: return {note_id: '404 error'}
+    DATABASE.update({note_id: note})
+
+
+@app.delete('/notes/{note_id}')
+def delete_note(note_id: str):
+    DATABASE.pop(note_id)
